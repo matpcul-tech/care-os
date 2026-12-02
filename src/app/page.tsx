@@ -354,6 +354,10 @@ export default function LandingPage() {
             ))}
           </div>
         </div>
+        <p style={{ maxWidth:1100, margin:'20px auto 0', fontSize:12, lineHeight:1.6, color:'#7a9bbf' }}>
+          CareCircle FQHC Edition is built by Sovereign Shield Technologies LLC. It is not a medical record, medical advice or an emergency service.{' '}
+          <a href="https://www.sovereignshieldtechnologies.com/carecircle" style={{ color:'#00d4b8' }}>Read the CareCircle facts: data, status and what it is not</a>.
+        </p>
       </footer>
     </div>
   );
