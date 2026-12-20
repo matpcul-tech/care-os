@@ -1,3 +1,4 @@
+import { neonAuth } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerToken } from '@/lib/api-auth';
 import { validatePassword } from '@/lib/password-policy';
@@ -8,9 +9,7 @@ import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-const ANON_KEY = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
-const SERVICE_ROLE = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 const RATE_LIMIT = { name: 'change-password', max: 5, windowSeconds: 900 };
 
@@ -21,7 +20,7 @@ const RATE_LIMIT = { name: 'change-password', max: 5, windowSeconds: 900 };
  * password through the GoTrue admin API.
  */
 export async function POST(req: NextRequest) {
-  if (!SUPABASE_URL || !ANON_KEY || !SERVICE_ROLE) {
+  if (!DATABASE_READY) {
     return NextResponse.json({ error: 'server misconfigured' }, { status: 500 });
   }
 
@@ -29,8 +28,8 @@ export async function POST(req: NextRequest) {
   if (!token) return NextResponse.json({ error: 'authentication required' }, { status: 401 });
 
   // Resolve the caller's id + email from their token.
-  const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    headers: { apikey: ANON_KEY, Authorization: `Bearer ${token}` },
+  const userRes = await neonAuth(`user`, {
+    headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
   if (!userRes.ok) return NextResponse.json({ error: 'authentication required' }, { status: 401 });
@@ -53,9 +52,9 @@ export async function POST(req: NextRequest) {
   const newPassword = body.new_password || '';
 
   // Verify the current password by attempting a password grant.
-  const grant = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+  const grant = await neonAuth(`token?grant_type=password`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
+    headers: { 'Content-Type': 'application/json', },
     body: JSON.stringify({ email: user.email, password: currentPassword }),
     cache: 'no-store',
   });
@@ -84,13 +83,11 @@ export async function POST(req: NextRequest) {
   }
 
   // Update the password via the admin API.
-  const upd = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(user.id)}`, {
+  const upd = await neonAuth(`admin/users/${encodeURIComponent(user.id)}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
-      apikey: SERVICE_ROLE,
-      Authorization: `Bearer ${SERVICE_ROLE}`,
-    },
+      },
     body: JSON.stringify({ password: newPassword }),
   });
   if (!upd.ok) {

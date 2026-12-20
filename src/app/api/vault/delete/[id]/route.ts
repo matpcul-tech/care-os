@@ -1,3 +1,4 @@
+import { neonRest, neonStorage } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from "next/server";
 import { authVaultForFile, canDeleteVault } from "@/lib/vault-auth";
 import { logPhiAccess, requestContext } from "@/lib/audit";
@@ -5,8 +6,7 @@ import { logPhiAccess, requestContext } from "@/lib/audit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 const BUCKET = "care-circle-vault";
 
 export async function DELETE(
@@ -24,10 +24,9 @@ export async function DELETE(
     );
   }
 
-  const r = await fetch(
-    `${SUPABASE_URL}/rest/v1/vault_files?id=eq.${encodeURIComponent(params.id)}&select=storage_path&limit=1`,
+  const r = await neonRest(`vault_files?id=eq.${encodeURIComponent(params.id)}&select=storage_path&limit=1`,
     {
-      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      headers: { },
       cache: "no-store",
     },
   );
@@ -40,20 +39,19 @@ export async function DELETE(
   }
   const path = rows[0].storage_path;
 
-  const delRow = await fetch(
-    `${SUPABASE_URL}/rest/v1/vault_files?id=eq.${encodeURIComponent(params.id)}`,
+  const delRow = await neonRest(`vault_files?id=eq.${encodeURIComponent(params.id)}`,
     {
       method: "DELETE",
-      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      headers: { },
     },
   );
   if (!delRow.ok) {
     return NextResponse.json({ error: "delete row failed" }, { status: 502 });
   }
 
-  await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
+  await neonStorage(BUCKET, `${path}`, {
     method: "DELETE",
-    headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+    headers: { },
   }).catch(() => {});
 
   const ctx = requestContext(req.headers);

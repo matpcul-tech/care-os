@@ -1,3 +1,4 @@
+import { neonRest, neonAuth } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, resetRateLimit, clientIp } from '@/lib/rate-limit';
 import { loadMfa, encodeMfaToken, type PendingLogin } from '@/lib/mfa';
@@ -5,9 +6,7 @@ import { loadMfa, encodeMfaToken, type PendingLogin } from '@/lib/mfa';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-const ANON_KEY = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
-const SERVICE_ROLE = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 // Coarse per-IP throttle on all attempts + per-email failure lockout.
 const IP_LIMIT = { name: 'login-ip', max: 30, windowSeconds: 60 };
@@ -35,9 +34,8 @@ function isEmail(s: string) {
 // CareIQ layout and the older care-os layout; the display name is taken from
 // patient_name when present, otherwise the member's patient_nickname.
 async function lookupCircle(userId: string): Promise<CircleRow | null> {
-  const r = await fetch(
-    `${SUPABASE_URL}/rest/v1/care_circle?member_user_id=eq.${encodeURIComponent(userId)}&select=*&order=created_at.asc&limit=1`,
-    { headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}` }, cache: 'no-store' },
+  const r = await neonRest(`care_circle?member_user_id=eq.${encodeURIComponent(userId)}&select=*&order=created_at.asc&limit=1`,
+    { headers: { }, cache: 'no-store' },
   );
   if (!r.ok) {
     console.error(`[login] care_circle lookup failed with status ${r.status}`);
@@ -57,7 +55,7 @@ async function lookupCircle(userId: string): Promise<CircleRow | null> {
  * session after a valid second factor.
  */
 export async function POST(req: NextRequest) {
-  if (!SUPABASE_URL || !ANON_KEY || !SERVICE_ROLE) {
+  if (!DATABASE_READY) {
     return NextResponse.json({ error: 'server misconfigured' }, { status: 500 });
   }
 
@@ -87,9 +85,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const tokenRes = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+  const tokenRes = await neonAuth(`token?grant_type=password`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
+    headers: { 'Content-Type': 'application/json', },
     body: JSON.stringify({ email, password }),
     cache: 'no-store',
   });

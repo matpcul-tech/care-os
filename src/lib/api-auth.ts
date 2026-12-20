@@ -1,3 +1,4 @@
+import { neonRest, neonAuth } from '@/lib/neon-compat';
 import { NextRequest } from 'next/server';
 
 /**
@@ -12,9 +13,7 @@ import { NextRequest } from 'next/server';
  * linking them to that patient.
  */
 
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-const ANON_KEY = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
-const SERVICE_ROLE = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 export function bearerToken(req: NextRequest): string {
   const auth =
@@ -25,9 +24,9 @@ export function bearerToken(req: NextRequest): string {
 
 /** Verify a Supabase access token and return the user id, or null. */
 export async function getUserId(token: string): Promise<string | null> {
-  if (!token || !SUPABASE_URL || !ANON_KEY) return null;
-  const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    headers: { apikey: ANON_KEY, Authorization: `Bearer ${token}` },
+  if (!token || !DATABASE_READY) return null;
+  const r = await neonAuth(`user`, {
+    headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
   if (!r.ok) return null;
@@ -46,14 +45,13 @@ export async function isPatientOrMember(
 ): Promise<boolean> {
   if (!userId || !patientId) return false;
   if (userId === patientId) return true;
-  if (!SUPABASE_URL || !SERVICE_ROLE) return false;
-  const r = await fetch(
-    `${SUPABASE_URL}/rest/v1/care_circle` +
+  if (!DATABASE_READY) return false;
+  const r = await neonRest(`care_circle` +
       `?patient_id=eq.${encodeURIComponent(patientId)}` +
       `&member_user_id=eq.${encodeURIComponent(userId)}` +
       `&select=id&limit=1`,
     {
-      headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}` },
+      headers: { },
       cache: 'no-store',
     },
   );
@@ -75,14 +73,13 @@ export async function getCircleRole(
 ): Promise<'patient' | CareRole | null> {
   if (!userId || !patientId) return null;
   if (userId === patientId) return 'patient';
-  if (!SUPABASE_URL || !SERVICE_ROLE) return null;
-  const r = await fetch(
-    `${SUPABASE_URL}/rest/v1/care_circle` +
+  if (!DATABASE_READY) return null;
+  const r = await neonRest(`care_circle` +
       `?patient_id=eq.${encodeURIComponent(patientId)}` +
       `&member_user_id=eq.${encodeURIComponent(userId)}` +
       `&select=*&limit=1`,
     {
-      headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}` },
+      headers: { },
       cache: 'no-store',
     },
   );

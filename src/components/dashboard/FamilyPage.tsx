@@ -8,8 +8,6 @@ import ChangePasswordCard from './ChangePasswordCard';
 import { SafetyDisclaimer, SyncSourceList } from '@/components/SyncStatus';
 import type { SyncSource } from '@/lib/sync-status';
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const CAREIQ_URL =
   process.env.NEXT_PUBLIC_CAREIQ_URL || 'https://care-iq-sable.vercel.app';
 
@@ -106,10 +104,10 @@ function loadSession(): Session | null {
 async function refreshSession(s: Session): Promise<Session | null> {
   try {
     const r = await fetch(
-      `${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`,
+      '/api/auth/refresh',
       {
         method: 'POST',
-        headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: s.refresh_token }),
       },
     );
@@ -143,8 +141,8 @@ async function ensureValidSession(s: Session): Promise<Session> {
 }
 
 async function sbAuthed(token: string, path: string): Promise<Response> {
-  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    headers: { apikey: ANON_KEY, Authorization: `Bearer ${token}` },
+  return fetch(`/api/db/${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
 }

@@ -1,3 +1,4 @@
+import { neonRest } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerToken, getUserId } from '@/lib/api-auth';
 import { logPhiAccess, requestContext } from '@/lib/audit';
@@ -12,7 +13,7 @@ import {
   type KnownNames,
 } from '@/lib/pii-redact';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 
 const RATE_LIMIT = { name: 'shield', max: 30, windowSeconds: 60 };
 
@@ -27,17 +28,16 @@ const SYSTEM = `You are CareCircle AI, a family care coordination assistant from
 const EMPTY_NAMES: KnownNames = { patient: [], members: [] };
 
 async function loadCircleNames(patientId: string | null, userId: string): Promise<KnownNames> {
-  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const base = process.env.DATABASE_URL ? 'neon' : '';
+  const key = base;
   if (!base || !key) return EMPTY_NAMES;
   const filter = patientId
     ? `patient_id=eq.${encodeURIComponent(patientId)}`
     : `member_user_id=eq.${encodeURIComponent(userId)}`;
   try {
-    const r = await fetch(
-      `${base}/rest/v1/care_circle?${filter}&select=*`,
+    const r = await neonRest(`care_circle?${filter}&select=*`,
       {
-        headers: { apikey: key, Authorization: `Bearer ${key}` },
+        headers: { },
         cache: 'no-store',
       },
     );

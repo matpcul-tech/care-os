@@ -1,13 +1,12 @@
+import { neonRest, neonAuth } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 
 const RATE_LIMIT = { name: 'generate-invite', max: 20, windowSeconds: 60 };
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://care-os-uo7x.vercel.app';
 
 const ALERT_LEVELS = ['critical', 'informational'] as const;
@@ -62,8 +61,8 @@ async function getUserFromAuthHeader(req: NextRequest): Promise<SupabaseUser | n
   const token = m[1].trim();
   if (!token) return null;
 
-  const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    headers: { apikey: ANON_KEY, Authorization: `Bearer ${token}` },
+  const r = await neonAuth(`user`, {
+    headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
   if (!r.ok) return null;
@@ -120,12 +119,10 @@ export async function POST(req: NextRequest) {
     let lastError = '';
     for (let attempt = 0; attempt < 4; attempt++) {
       const code = generateCode();
-      const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/care_circle_invites`, {
+      const insertRes = await neonRest(`care_circle_invites`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          apikey: SERVICE_ROLE,
-          Authorization: `Bearer ${SERVICE_ROLE}`,
           Prefer: 'return=representation',
         },
         body: JSON.stringify([

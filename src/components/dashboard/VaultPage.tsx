@@ -4,8 +4,6 @@ import { useRouter } from 'next/navigation';
 import { loadSession, ensureValidSession, type CCSession } from '@/lib/cc-data';
 import { T, O, PAGE_PAD, SECTION_LABEL, CARD_BG, CARD_BORDER } from './ui';
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 interface VaultFile {
   id: string;
@@ -17,11 +15,10 @@ interface VaultFile {
 }
 
 async function sb(token: string, path: string, init?: RequestInit): Promise<Response> {
-  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+  return fetch(`/api/db/${path}`, {
     ...init,
     headers: {
       ...(init?.headers as Record<string, string> | undefined),
-      apikey: ANON_KEY,
       Authorization: `Bearer ${token}`,
     },
     cache: 'no-store',

@@ -1,3 +1,4 @@
+import { neonAuth } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { validatePassword } from '@/lib/password-policy';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
@@ -5,8 +6,7 @@ import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-const ANON_KEY = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 const RATE_LIMIT = { name: 'reset-consume', max: 20, windowSeconds: 900 };
 
@@ -18,7 +18,7 @@ const RATE_LIMIT = { name: 'reset-consume', max: 20, windowSeconds: 900 };
  * reused. MFA is still enforced at the next normal login.
  */
 export async function POST(req: NextRequest) {
-  if (!SUPABASE_URL || !ANON_KEY) {
+  if (!DATABASE_READY) {
     return NextResponse.json({ error: 'server misconfigured' }, { status: 500 });
   }
 
@@ -36,8 +36,8 @@ export async function POST(req: NextRequest) {
   const newPassword = body.new_password || '';
   if (!token) return NextResponse.json({ error: 'reset token required' }, { status: 400 });
 
-  const auth = { apikey: ANON_KEY, Authorization: `Bearer ${token}` };
-  const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: auth, cache: 'no-store' });
+  const auth = { Authorization: `Bearer ${token}` };
+  const userRes = await neonAuth(`user`, { headers: auth, cache: 'no-store' });
   if (!userRes.ok) {
     return NextResponse.json({ error: 'invalid or expired reset link' }, { status: 400 });
   }
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   const pw = validatePassword(newPassword, { email: user.email || '' });
   if (!pw.ok) return NextResponse.json({ error: pw.reason }, { status: 400 });
 
-  const upd = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+  const upd = await neonAuth(`user`, {
     method: 'PUT',
     headers: { ...auth, 'Content-Type': 'application/json' },
     body: JSON.stringify({ password: newPassword }),
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
 
   // Best effort: end the recovery session (and other sessions) after reset.
   try {
-    await fetch(`${SUPABASE_URL}/auth/v1/logout?scope=global`, { method: 'POST', headers: auth, cache: 'no-store' });
+    await neonAuth(`logout?scope=global`, { method: 'POST', headers: auth, cache: 'no-store' });
   } catch {
     /* ignore */
   }

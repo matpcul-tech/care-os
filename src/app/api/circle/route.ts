@@ -1,14 +1,14 @@
+import { neonRest } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerToken, getCircleRole, getUserId, isPatientOrMember } from '@/lib/api-auth';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 import { sendEmail } from '@/lib/providers/email';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 
 const RATE_LIMIT = { name: 'circle', max: 60, windowSeconds: 60 };
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 /**
  * Resolve the caller and confirm they may read `patientId`. Returns an
@@ -84,12 +84,10 @@ async function sb(
   body?: unknown,
   prefer?: string,
 ) {
-  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+  return neonRest(`${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
-      apikey: SERVICE_ROLE,
-      Authorization: `Bearer ${SERVICE_ROLE}`,
       ...(prefer ? { Prefer: prefer } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,

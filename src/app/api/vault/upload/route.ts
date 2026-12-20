@@ -1,3 +1,4 @@
+import { neonRest, neonStorage } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { encryptGCM } from "@/lib/vault-crypto";
@@ -8,8 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 const BUCKET = "care-circle-vault";
 const ACCEPTED_MIME = new Set(["application/pdf", "image/jpeg", "image/png"]);
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -67,13 +67,10 @@ export async function POST(req: NextRequest) {
   }
 
   const objectKey = `${auth.patientId}/${randomUUID()}.enc`;
-  const upRes = await fetch(
-    `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${objectKey}`,
+  const upRes = await neonStorage(BUCKET, `${objectKey}`,
     {
       method: "POST",
       headers: {
-        apikey: SERVICE_KEY,
-        Authorization: `Bearer ${SERVICE_KEY}`,
         "Content-Type": "application/octet-stream",
         "x-upsert": "false",
       },
@@ -88,11 +85,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/vault_files`, {
+  const insertRes = await neonRest(`vault_files`, {
     method: "POST",
     headers: {
-      apikey: SERVICE_KEY,
-      Authorization: `Bearer ${SERVICE_KEY}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",
     },
@@ -107,9 +102,9 @@ export async function POST(req: NextRequest) {
     }),
   });
   if (!insertRes.ok) {
-    await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${objectKey}`, {
+    await neonStorage(BUCKET, `${objectKey}`, {
       method: "DELETE",
-      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      headers: { },
     }).catch(() => {});
     const body = await insertRes.text().catch(() => "");
     return NextResponse.json(

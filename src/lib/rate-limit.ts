@@ -1,3 +1,4 @@
+import { neonRest } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -9,8 +10,7 @@ import { NextRequest, NextResponse } from 'next/server';
  * strict enforcement; the limiter is a mitigation, not the primary auth gate.
  */
 
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-const SERVICE_ROLE = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 export interface RateLimitRule {
   /** Stable prefix identifying the endpoint, e.g. "shield" or "redeem-post". */
@@ -35,15 +35,13 @@ export function clientIp(req: NextRequest): string {
  * allowed, false when the caller is over the limit. Never throws.
  */
 export async function checkRateLimit(rule: RateLimitRule, key: string): Promise<boolean> {
-  if (!SUPABASE_URL || !SERVICE_ROLE) return true; // fail-open
+  if (!DATABASE_READY) return true; // fail-open
   try {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/rate_limit_hit`, {
+    const r = await neonRest(`rpc/rate_limit_hit`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: SERVICE_ROLE,
-        Authorization: `Bearer ${SERVICE_ROLE}`,
-      },
+        },
       body: JSON.stringify({
         p_key: `${rule.name}:${key}`,
         p_max: rule.max,
@@ -64,13 +62,12 @@ export async function checkRateLimit(rule: RateLimitRule, key: string): Promise<
  * successful sign-in). Best-effort; never throws.
  */
 export async function resetRateLimit(name: string, key: string): Promise<void> {
-  if (!SUPABASE_URL || !SERVICE_ROLE) return;
+  if (!DATABASE_READY) return;
   try {
-    await fetch(
-      `${SUPABASE_URL}/rest/v1/rate_limits?key=eq.${encodeURIComponent(`${name}:${key}`)}`,
+    await neonRest(`rate_limits?key=eq.${encodeURIComponent(`${name}:${key}`)}`,
       {
         method: 'DELETE',
-        headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}` },
+        headers: { },
         cache: 'no-store',
       },
     );
