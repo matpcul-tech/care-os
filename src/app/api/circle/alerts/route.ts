@@ -1,8 +1,9 @@
+import { neonRest } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerToken, getUserId } from '@/lib/api-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 
 /**
  * GET /api/circle/alerts[?patient_id=...]
@@ -24,9 +25,7 @@ export const runtime = 'edge';
 const RATE_LIMIT = { name: 'circle-alerts', max: 60, windowSeconds: 60 };
 const LIMIT = 50;
 
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-const ANON_KEY = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
-const SERVICE_ROLE = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,14 +43,13 @@ function bad(message: string, status = 400) {
 
 /** The patient ids this user holds a care_circle row for. Fails closed. */
 async function grantedPatients(userId: string, patientId: string | null): Promise<string[] | null> {
-  if (!SUPABASE_URL || !SERVICE_ROLE) return null;
-  const r = await fetch(
-    `${SUPABASE_URL}/rest/v1/care_circle` +
+  if (!DATABASE_READY) return null;
+  const r = await neonRest(`care_circle` +
       `?member_user_id=eq.${encodeURIComponent(userId)}` +
       (patientId ? `&patient_id=eq.${encodeURIComponent(patientId)}` : '') +
       `&select=patient_id&order=created_at.asc&limit=20`,
     {
-      headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}` },
+      headers: { },
       cache: 'no-store',
     },
   );
@@ -99,13 +97,12 @@ export async function GET(req: NextRequest) {
     }
 
     // Read with the caller's JWT so RLS (cca_family_select) also applies.
-    const r = await fetch(
-      `${SUPABASE_URL}/rest/v1/care_circle_alerts` +
+    const r = await neonRest(`care_circle_alerts` +
         `?patient_id=eq.${encodeURIComponent(patientId)}` +
         `&select=id,metric,severity,recommendation,fired_at` +
         `&order=fired_at.desc&limit=${LIMIT}`,
       {
-        headers: { apikey: ANON_KEY, Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
       },
     );

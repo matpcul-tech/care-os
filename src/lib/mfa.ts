@@ -1,3 +1,4 @@
+import { neonRest } from '@/lib/neon-compat';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { encryptGCM, decryptGCM } from '@/lib/vault-crypto';
 
@@ -9,8 +10,7 @@ import { encryptGCM, decryptGCM } from '@/lib/vault-crypto';
  * used to gate a password login behind a second factor.
  */
 
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-const SERVICE_ROLE = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 export interface MfaRecord {
   enabled: boolean;
@@ -40,12 +40,10 @@ export function generateBackupCodes(n = 10): { plain: string[]; hashes: string[]
 }
 
 async function sb(method: string, path: string, body?: unknown, prefer?: string) {
-  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+  return neonRest(`${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
-      apikey: SERVICE_ROLE,
-      Authorization: `Bearer ${SERVICE_ROLE}`,
       ...(prefer ? { Prefer: prefer } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,

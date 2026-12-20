@@ -9,8 +9,6 @@ const T = "'DM Mono',monospace";
 const O = "'Outfit',sans-serif";
 const P = "'Playfair Display',serif";
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 interface CCSession {
   access_token: string;
@@ -80,10 +78,10 @@ function sessionStillValid(s: CCSession): boolean {
 
 async function refreshSession(s: CCSession): Promise<CCSession | null> {
   const r = await fetch(
-    `${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`,
+    '/api/auth/refresh',
     {
       method: 'POST',
-      headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: s.refresh_token }),
     },
   );

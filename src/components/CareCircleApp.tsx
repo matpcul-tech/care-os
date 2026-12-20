@@ -36,8 +36,6 @@ import { loadSession, ensureValidSession, type CCSession } from '@/lib/cc-data';
  * Single-file by design (per shipping constraint). All inline.
  */
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const CAREIQ_URL =
   process.env.NEXT_PUBLIC_CAREIQ_URL || 'https://care-iq-sable.vercel.app';
 
@@ -167,17 +165,16 @@ function flatBiomarker(panel: BiomarkerPanel | undefined, key: string): Biomarke
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 async function sbGet(token: string, path: string): Promise<Response> {
-  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    headers: { apikey: ANON_KEY, Authorization: `Bearer ${token}` },
+  return fetch(`/api/db/${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
 }
 
 async function sbWrite(token: string, path: string, init: RequestInit): Promise<Response> {
-  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+  return fetch(`/api/db/${path}`, {
     ...init,
     headers: {
-      apikey: ANON_KEY,
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
       ...(init.headers as Record<string, string> | undefined),
@@ -1928,9 +1925,9 @@ export default function CareCircleApp() {
         const valid = await ensureValidSession(session);
         if (!valid || cancelled) return;
         const r = await fetch(
-          `${SUPABASE_URL}/rest/v1/care_circle?member_user_id=eq.${valid.user_id}&select=patient_nickname&limit=1`,
+          `/api/db/care_circle?member_user_id=eq.${valid.user_id}&select=patient_nickname&limit=1`,
           {
-            headers: { apikey: ANON_KEY, Authorization: `Bearer ${valid.access_token}` },
+            headers: { Authorization: `Bearer ${valid.access_token}` },
             cache: 'no-store',
           },
         );

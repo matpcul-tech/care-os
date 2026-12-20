@@ -1,13 +1,12 @@
+import { neonRest, neonAuth } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 
 const RATE_LIMIT = { name: 'update-nickname', max: 30, windowSeconds: 60 };
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-const SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -32,8 +31,8 @@ function bearerToken(req: NextRequest): string {
 }
 
 async function getUserId(token: string): Promise<string | null> {
-  const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    headers: { apikey: ANON_KEY, Authorization: `Bearer ${token}` },
+  const r = await neonAuth(`user`, {
+    headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
   if (!r.ok) return null;
@@ -46,7 +45,7 @@ export async function OPTIONS() {
 }
 
 export async function POST(req: NextRequest) {
-  if (!SUPABASE_URL || !ANON_KEY || !SERVICE_ROLE) {
+  if (!DATABASE_READY) {
     return bad('server misconfigured', 500);
   }
 
@@ -78,13 +77,10 @@ export async function POST(req: NextRequest) {
   // the existing RLS policies do not need a new UPDATE rule for this
   // column. The where-clause restricts to the authenticated user's own
   // member_user_id, so a member can only update their own nickname.
-  const r = await fetch(
-    `${SUPABASE_URL}/rest/v1/care_circle?member_user_id=eq.${encodeURIComponent(userId)}`,
+  const r = await neonRest(`care_circle?member_user_id=eq.${encodeURIComponent(userId)}`,
     {
       method: 'PATCH',
       headers: {
-        apikey: SERVICE_ROLE,
-        Authorization: `Bearer ${SERVICE_ROLE}`,
         'Content-Type': 'application/json',
         Prefer: 'return=representation',
       },

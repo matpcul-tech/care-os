@@ -1,3 +1,4 @@
+import { neonRest, neonStorage } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from "next/server";
 import { decryptGCM } from "@/lib/vault-crypto";
 import { authVaultForFile, canReadVault } from "@/lib/vault-auth";
@@ -7,8 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 const BUCKET = "care-circle-vault";
 
 export async function GET(
@@ -26,10 +26,9 @@ export async function GET(
     );
   }
 
-  const r = await fetch(
-    `${SUPABASE_URL}/rest/v1/vault_files?id=eq.${encodeURIComponent(params.id)}&select=storage_path,iv,filename,mime_type&limit=1`,
+  const r = await neonRest(`vault_files?id=eq.${encodeURIComponent(params.id)}&select=storage_path,iv,filename,mime_type&limit=1`,
     {
-      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      headers: { },
       cache: "no-store",
     },
   );
@@ -47,10 +46,9 @@ export async function GET(
   }
   const file = rows[0];
 
-  const dl = await fetch(
-    `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${file.storage_path}`,
+  const dl = await neonStorage(BUCKET, `${file.storage_path}`,
     {
-      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      headers: { },
       cache: "no-store",
     },
   );

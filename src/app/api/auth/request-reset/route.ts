@@ -1,3 +1,4 @@
+import { neonAuth } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 import { appUrl } from '@/lib/app-url';
@@ -5,8 +6,7 @@ import { appUrl } from '@/lib/app-url';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-const ANON_KEY = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 const IP_LIMIT = { name: 'reset-req-ip', max: 15, windowSeconds: 900 };
 const EMAIL_LIMIT = { name: 'reset-req-email', max: 5, windowSeconds: 900 };
@@ -28,7 +28,7 @@ function isEmail(s: string) {
  * attacker cannot enumerate accounts.
  */
 export async function POST(req: NextRequest) {
-  if (!SUPABASE_URL || !ANON_KEY) {
+  if (!DATABASE_READY) {
     return NextResponse.json({ error: 'server misconfigured' }, { status: 500 });
   }
 
@@ -50,11 +50,10 @@ export async function POST(req: NextRequest) {
 
   const redirectTo = `${appUrl()}/reset`;
   try {
-    const r = await fetch(
-      `${SUPABASE_URL}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`,
+    const r = await neonAuth(`recover?redirect_to=${encodeURIComponent(redirectTo)}`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
+        headers: { 'Content-Type': 'application/json', },
         body: JSON.stringify({ email }),
         cache: 'no-store',
       },

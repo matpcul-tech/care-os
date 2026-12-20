@@ -1,7 +1,5 @@
 'use client';
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 export type Severity = 'critical' | 'informational';
 
@@ -49,9 +47,9 @@ export function loadSession(): CCSession | null {
 
 export async function refreshSession(s: CCSession): Promise<CCSession | null> {
   try {
-    const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    const r = await fetch('/api/auth/refresh', {
       method: 'POST',
-      headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: s.refresh_token }),
     });
     if (!r.ok) return null;
@@ -98,8 +96,8 @@ export async function ensureValidSession(s: CCSession): Promise<CCSession | null
 }
 
 export async function sbAuthed(token: string, path: string): Promise<Response> {
-  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    headers: { apikey: ANON_KEY, Authorization: `Bearer ${token}` },
+  return fetch(`/api/db/${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
 }

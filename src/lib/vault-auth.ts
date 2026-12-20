@@ -1,8 +1,7 @@
+import { neonRest, neonAuth } from '@/lib/neon-compat';
 import { NextRequest } from "next/server";
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 export type CareRole = 'admin' | 'caregiver' | 'viewer';
 
@@ -31,7 +30,7 @@ export const canDeleteVault = (role: CareRole) => role === 'admin';
  * patient_id whose vault they may operate on.
  */
 export async function authVault(req: NextRequest): Promise<VaultAuthResult> {
-  if (!SUPABASE_URL || !ANON_KEY || !SERVICE_KEY) {
+  if (!DATABASE_READY) {
     return { ok: false, status: 500, message: "server misconfigured" };
   }
 
@@ -41,17 +40,16 @@ export async function authVault(req: NextRequest): Promise<VaultAuthResult> {
   const token = m[1].trim();
   if (!token) return { ok: false, status: 401, message: "missing authorization" };
 
-  const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    headers: { apikey: ANON_KEY, Authorization: `Bearer ${token}` },
+  const userRes = await neonAuth(`user`, {
+    headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
   if (!userRes.ok) return { ok: false, status: 401, message: "invalid token" };
   const user = (await userRes.json()) as { id: string };
 
-  const ccRes = await fetch(
-    `${SUPABASE_URL}/rest/v1/care_circle?member_user_id=eq.${user.id}&select=*&limit=1`,
+  const ccRes = await neonRest(`care_circle?member_user_id=eq.${user.id}&select=*&limit=1`,
     {
-      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      headers: { },
       cache: "no-store",
     },
   );
@@ -84,10 +82,9 @@ export async function authVaultForFile(
 ): Promise<VaultAuthResult> {
   const auth = await authVault(req);
   if (!auth.ok) return auth;
-  const r = await fetch(
-    `${SUPABASE_URL}/rest/v1/vault_files?id=eq.${encodeURIComponent(fileId)}&select=patient_id&limit=1`,
+  const r = await neonRest(`vault_files?id=eq.${encodeURIComponent(fileId)}&select=patient_id&limit=1`,
     {
-      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      headers: { },
       cache: "no-store",
     },
   );

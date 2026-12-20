@@ -1,8 +1,9 @@
+import { neonRest, neonAuth } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 import { validatePassword } from '@/lib/password-policy';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 
 // Invite codes are 8 chars from a 32-char alphabet. Rate-limit by IP to make
 // brute-forcing a valid code over the validate (GET) and redeem (POST)
@@ -10,9 +11,7 @@ export const runtime = 'edge';
 const RL_GET = { name: 'redeem-get', max: 30, windowSeconds: 60 };
 const RL_POST = { name: 'redeem-post', max: 10, windowSeconds: 60 };
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-const SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 const ALERT_LEVELS = ['critical', 'informational'] as const;
 type AlertLevel = (typeof ALERT_LEVELS)[number];
@@ -64,10 +63,8 @@ function isEmail(s: string) {
 }
 
 function envProblem(): string | null {
-  if (!SUPABASE_URL) return 'NEXT_PUBLIC_SUPABASE_URL not set';
-  if (!ANON_KEY) return 'NEXT_PUBLIC_SUPABASE_ANON_KEY not set';
-  if (!SERVICE_ROLE) return 'SUPABASE_SERVICE_ROLE_KEY not set';
-  return null;
+  if (!DATABASE_READY) return 'DATABASE_URL not set';
+      return null;
 }
 
 interface LookupResult {
@@ -77,12 +74,10 @@ interface LookupResult {
 }
 
 async function lookupInvite(code: string): Promise<LookupResult> {
-  const url = `${SUPABASE_URL}/rest/v1/care_circle_invites?code=eq.${encodeURIComponent(code)}&select=*&limit=1`;
-  const r = await fetch(url, {
+  const url = `care_circle_invites?code=eq.${encodeURIComponent(code)}&select=*&limit=1`;
+  const r = await neonRest(url, {
     headers: {
-      apikey: SERVICE_ROLE,
-      Authorization: `Bearer ${SERVICE_ROLE}`,
-    },
+      },
     cache: 'no-store',
   });
   const bodyText = await r.text();
@@ -119,15 +114,12 @@ async function claimInvite(
   inviteId: string,
   usedAt: string,
 ): Promise<'claimed' | 'already' | 'error'> {
-  const r = await fetch(
-    `${SUPABASE_URL}/rest/v1/care_circle_invites` +
+  const r = await neonRest(`care_circle_invites` +
       `?id=eq.${encodeURIComponent(inviteId)}&used_at=is.null&revoked_at=is.null`,
     {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        apikey: SERVICE_ROLE,
-        Authorization: `Bearer ${SERVICE_ROLE}`,
         Prefer: 'return=representation',
       },
       body: JSON.stringify({ used_at: usedAt }),
@@ -142,15 +134,12 @@ async function claimInvite(
 // creation or circle insert failed), so the code stays usable for a retry.
 // Best-effort: a failure here only means the code remains consumed.
 async function releaseInvite(inviteId: string): Promise<void> {
-  await fetch(
-    `${SUPABASE_URL}/rest/v1/care_circle_invites?id=eq.${encodeURIComponent(inviteId)}`,
+  await neonRest(`care_circle_invites?id=eq.${encodeURIComponent(inviteId)}`,
     {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        apikey: SERVICE_ROLE,
-        Authorization: `Bearer ${SERVICE_ROLE}`,
-      },
+        },
       body: JSON.stringify({ used_at: null, used_by: null }),
     },
   ).catch(() => {});
@@ -167,10 +156,9 @@ async function releaseInvite(inviteId: string): Promise<void> {
 // without going through this fallback again.
 async function resolvePatientName(patientId: string): Promise<string | null> {
   try {
-    const r = await fetch(
-      `${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(patientId)}`,
+    const r = await neonAuth(`admin/users/${encodeURIComponent(patientId)}`,
       {
-        headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}` },
+        headers: { },
         cache: 'no-store',
       },
     );
@@ -344,13 +332,11 @@ export async function POST(req: NextRequest) {
 
     const createRes = existingAccount
       ? new Response('User already registered', { status: 422 })
-      : await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+      : await neonAuth(`admin/users`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: SERVICE_ROLE,
-        Authorization: `Bearer ${SERVICE_ROLE}`,
-      },
+        },
       body: JSON.stringify({
         email,
         password,
@@ -380,9 +366,9 @@ export async function POST(req: NextRequest) {
           supabase_body: txt.slice(0, 240),
         });
       }
-      const signIn = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+      const signIn = await neonAuth(`token?grant_type=password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
+        headers: { 'Content-Type': 'application/json', },
         body: JSON.stringify({ email, password }),
       });
       const existing = signIn.ok
@@ -408,12 +394,10 @@ export async function POST(req: NextRequest) {
 
     // Insert care_circle row using CareIQ's columns. The display name goes in
     // patient_nickname (care_circle has no patient_name column).
-    const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/care_circle`, {
+    const insertRes = await neonRest(`care_circle`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: SERVICE_ROLE,
-        Authorization: `Bearer ${SERVICE_ROLE}`,
         Prefer: 'return=representation',
       },
       body: JSON.stringify([
@@ -436,9 +420,9 @@ export async function POST(req: NextRequest) {
       const txt = await insertRes.text();
       // Only delete an account this request created, never an existing one.
       if (createdUser) {
-        await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${memberUserId}`, {
+        await neonAuth(`admin/users/${memberUserId}`, {
           method: 'DELETE',
-          headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}` },
+          headers: { },
         });
       }
       // Roll back the claim too so the invite is reusable after this failure.
@@ -455,15 +439,12 @@ export async function POST(req: NextRequest) {
     // invite row so any later GET on the same code also surfaces the name.
     // Best-effort: a failure here does not break the redeem flow.
     if (!invite.patient_name && patientName) {
-      await fetch(
-        `${SUPABASE_URL}/rest/v1/care_circle_invites?id=eq.${invite.id}`,
+      await neonRest(`care_circle_invites?id=eq.${invite.id}`,
         {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
-            apikey: SERVICE_ROLE,
-            Authorization: `Bearer ${SERVICE_ROLE}`,
-          },
+            },
           body: JSON.stringify({ patient_name: patientName }),
         },
       ).catch(() => {});
@@ -471,24 +452,20 @@ export async function POST(req: NextRequest) {
 
     // used_at was already set atomically at claim time; just record who
     // redeemed it. Best-effort, the invite is already consumed either way.
-    await fetch(
-      `${SUPABASE_URL}/rest/v1/care_circle_invites?id=eq.${invite.id}`,
+    await neonRest(`care_circle_invites?id=eq.${invite.id}`,
       {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          apikey: SERVICE_ROLE,
-          Authorization: `Bearer ${SERVICE_ROLE}`,
-        },
+          },
         body: JSON.stringify({ used_by: memberUserId }),
       },
     ).catch(() => {});
 
-    const tokenRes = await fetch(
-      `${SUPABASE_URL}/auth/v1/token?grant_type=password`,
+    const tokenRes = await neonAuth(`token?grant_type=password`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
+        headers: { 'Content-Type': 'application/json', },
         body: JSON.stringify({ email, password }),
       },
     );

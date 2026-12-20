@@ -1,3 +1,4 @@
+import { neonRest } from '@/lib/neon-compat';
 /**
  * HIPAA audit-trail helper (§164.312(b)).
  *
@@ -12,8 +13,7 @@
  * callers can await the returned promise and treat a false result as fatal.)
  */
 
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-const SERVICE_ROLE = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 export type AuditAction =
   | 'create'
@@ -51,14 +51,12 @@ export function requestContext(headers: Headers): { ip: string | null; userAgent
 }
 
 export async function logPhiAccess(entry: AuditEntry): Promise<boolean> {
-  if (!SUPABASE_URL || !SERVICE_ROLE) return false;
+  if (!DATABASE_READY) return false;
   try {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/phi_access_log`, {
+    const r = await neonRest(`phi_access_log`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: SERVICE_ROLE,
-        Authorization: `Bearer ${SERVICE_ROLE}`,
         Prefer: 'return=minimal',
       },
       body: JSON.stringify([

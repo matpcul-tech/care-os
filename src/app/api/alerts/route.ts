@@ -1,15 +1,15 @@
+import { neonRest } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { logPhiAccess, requestContext } from '@/lib/audit';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { sendEmail } from '@/lib/providers/email';
 import { sendSms } from '@/lib/providers/sms';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 
 const RATE_LIMIT = { name: 'alerts', max: 120, windowSeconds: 60 };
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const DATABASE_READY = Boolean(process.env.DATABASE_URL);
 
 const CAREIQ_ALERT_SIGNING_KEY = process.env.CAREIQ_ALERT_SIGNING_KEY;
 const SIGNATURE_MAX_AGE_SEC = 300;
@@ -189,12 +189,10 @@ async function sb(
   body?: unknown,
   prefer?: string,
 ) {
-  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+  return neonRest(`${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
-      apikey: SERVICE_ROLE,
-      Authorization: `Bearer ${SERVICE_ROLE}`,
       ...(prefer ? { Prefer: prefer } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
