@@ -1,7 +1,7 @@
-import { neonRest, neonAuth } from '@/lib/neon-compat';
+import { neonRest, neonAuth, databaseReady } from '@/lib/neon-compat';
 import { NextRequest } from "next/server";
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 export type CareRole = 'admin' | 'caregiver' | 'viewer';
 

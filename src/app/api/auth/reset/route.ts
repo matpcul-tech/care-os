@@ -1,4 +1,4 @@
-import { neonAuth } from '@/lib/neon-compat';
+import { neonAuth, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { validatePassword } from '@/lib/password-policy';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
@@ -6,7 +6,7 @@ import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 const RATE_LIMIT = { name: 'reset-consume', max: 20, windowSeconds: 900 };
 

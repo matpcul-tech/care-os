@@ -1,4 +1,4 @@
-import { neonRest, neonAuth } from '@/lib/neon-compat';
+import { neonRest, neonAuth, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, resetRateLimit, clientIp } from '@/lib/rate-limit';
 import { loadMfa, encodeMfaToken, type PendingLogin } from '@/lib/mfa';
@@ -6,7 +6,7 @@ import { loadMfa, encodeMfaToken, type PendingLogin } from '@/lib/mfa';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 // Coarse per-IP throttle on all attempts + per-email failure lockout.
 const IP_LIMIT = { name: 'login-ip', max: 30, windowSeconds: 60 };

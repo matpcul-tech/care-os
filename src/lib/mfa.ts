@@ -1,4 +1,4 @@
-import { neonRest } from '@/lib/neon-compat';
+import { neonRest, databaseReady } from '@/lib/neon-compat';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { encryptGCM, decryptGCM } from '@/lib/vault-crypto';
 
@@ -10,7 +10,7 @@ import { encryptGCM, decryptGCM } from '@/lib/vault-crypto';
  * used to gate a password login behind a second factor.
  */
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 export interface MfaRecord {
   enabled: boolean;

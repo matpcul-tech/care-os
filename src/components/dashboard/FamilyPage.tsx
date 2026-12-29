@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { T, O, PAGE_PAD, SECTION_LABEL, CARD_BG, CARD_BORDER } from './ui';
 import MfaCard from './MfaCard';
 import ChangePasswordCard from './ChangePasswordCard';
+import AlertSettingsCard from './AlertSettingsCard';
 import { SafetyDisclaimer, SyncSourceList } from '@/components/SyncStatus';
 import type { SyncSource } from '@/lib/sync-status';
 
@@ -654,6 +655,9 @@ export default function FamilyPage() {
           </div>
         </div>
       </div>
+
+      <div style={{ ...SECTION_LABEL, margin: '20px 0 10px' }}>Alert texts</div>
+      <AlertSettingsCard session={session} />
 
       {/* Account security: two-factor authentication + password */}
       <div style={{ ...SECTION_LABEL, margin: '20px 0 10px' }}>Account security</div>

@@ -1,4 +1,4 @@
-import { neonRest, neonStorage } from '@/lib/neon-compat';
+import { neonRest, neonStorage, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from "next/server";
 import { authVaultForFile, canDeleteVault } from "@/lib/vault-auth";
 import { logPhiAccess, requestContext } from "@/lib/audit";
@@ -6,7 +6,7 @@ import { logPhiAccess, requestContext } from "@/lib/audit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 const BUCKET = "care-circle-vault";
 
 export async function DELETE(

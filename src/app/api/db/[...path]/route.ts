@@ -29,6 +29,12 @@ async function handle(req: NextRequest, { params }: { params: { path: string[] }
     return NextResponse.json({ error: 'Table not allowed' }, { status: 403 });
   }
 
+  // Alert opt-in, phone, and STOP state are changed only through
+  // /api/circle/alert-settings, which scopes the write to the caller.
+  if (table === 'care_circle' && req.method !== 'GET' && req.method !== 'HEAD') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
   const qs = new URLSearchParams(req.nextUrl.searchParams);
   let bodyText: string | undefined;
   let parsedBody: any = null;

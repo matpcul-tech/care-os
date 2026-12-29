@@ -1,4 +1,4 @@
-import { neonRest, neonStorage } from '@/lib/neon-compat';
+import { neonRest, neonStorage, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { encryptGCM } from "@/lib/vault-crypto";
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 const BUCKET = "care-circle-vault";
 const ACCEPTED_MIME = new Set(["application/pdf", "image/jpeg", "image/png"]);
 const MAX_BYTES = 25 * 1024 * 1024;

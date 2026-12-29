@@ -1,4 +1,4 @@
-import { neonAuth } from '@/lib/neon-compat';
+import { neonAuth, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 import { appUrl } from '@/lib/app-url';
@@ -6,7 +6,7 @@ import { appUrl } from '@/lib/app-url';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 const IP_LIMIT = { name: 'reset-req-ip', max: 15, windowSeconds: 900 };
 const EMAIL_LIMIT = { name: 'reset-req-email', max: 5, windowSeconds: 900 };

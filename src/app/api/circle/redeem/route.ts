@@ -1,4 +1,4 @@
-import { neonRest, neonAuth } from '@/lib/neon-compat';
+import { neonRest, neonAuth, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 import { validatePassword } from '@/lib/password-policy';
@@ -11,7 +11,7 @@ export const runtime = 'nodejs';
 const RL_GET = { name: 'redeem-get', max: 30, windowSeconds: 60 };
 const RL_POST = { name: 'redeem-post', max: 10, windowSeconds: 60 };
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 const ALERT_LEVELS = ['critical', 'informational'] as const;
 type AlertLevel = (typeof ALERT_LEVELS)[number];
