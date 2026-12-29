@@ -179,3 +179,28 @@ test("route sends no SMS or email", async () => {
   await get("tok-admin");
   assert.equal(stub.calls.some((c) => /twilio|resend/i.test(c.url)), false);
 });
+
+test("family read returns Glucose and Blood Pressure rows the same way as other alerts", async () => {
+  db();
+  const original = ALERTS.splice(0, ALERTS.length);
+  ALERTS.push(
+    {
+      id: "g1", patient_id: PATIENT, metric: "Glucose", severity: "critical",
+      recommendation: "Home glucose is at or above the high alert line. Re-check the reading and contact the care team if it stays high. Confirm diabetes medications were taken as prescribed.",
+      fired_at: "2026-12-29T09:00:00.000Z", delivery_count: 1, delivery_summary: null,
+    },
+    {
+      id: "g2", patient_id: PATIENT, metric: "Blood Pressure", severity: "critical",
+      recommendation: "Blood pressure is above the safe range. Re-check within 24 hours and contact the care team if it remains elevated. Confirm BP medications were taken as prescribed.",
+      fired_at: "2026-12-29T09:05:00.000Z", delivery_count: 1, delivery_summary: null,
+    },
+  );
+  try {
+    const { status, body } = await get("tok-caregiver");
+    assert.equal(status, 200);
+    assert.deepEqual(body.alerts.map((a: { metric: string }) => a.metric).sort(), ["Blood Pressure", "Glucose"]);
+    for (const a of body.alerts) assert.deepEqual(Object.keys(a).sort(), SAFE_KEYS);
+  } finally {
+    ALERTS.splice(0, ALERTS.length, ...original);
+  }
+});
