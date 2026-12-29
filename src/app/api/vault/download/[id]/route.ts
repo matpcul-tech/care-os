@@ -1,4 +1,4 @@
-import { neonRest, neonStorage } from '@/lib/neon-compat';
+import { neonRest, neonStorage, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from "next/server";
 import { decryptGCM } from "@/lib/vault-crypto";
 import { authVaultForFile, canReadVault } from "@/lib/vault-auth";
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 const BUCKET = "care-circle-vault";
 
 export async function GET(

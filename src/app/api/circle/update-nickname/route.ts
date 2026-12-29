@@ -1,4 +1,4 @@
-import { neonRest, neonAuth } from '@/lib/neon-compat';
+import { neonRest, neonAuth, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 
@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 
 const RATE_LIMIT = { name: 'update-nickname', max: 30, windowSeconds: 60 };
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',

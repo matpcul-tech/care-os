@@ -1,4 +1,4 @@
-import { neonRest } from '@/lib/neon-compat';
+import { neonRest, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerToken, getUserId } from '@/lib/api-auth';
 import { logPhiAccess, requestContext } from '@/lib/audit';
@@ -28,9 +28,7 @@ const SYSTEM = `You are CareCircle AI, a family care coordination assistant from
 const EMPTY_NAMES: KnownNames = { patient: [], members: [] };
 
 async function loadCircleNames(patientId: string | null, userId: string): Promise<KnownNames> {
-  const base = process.env.DATABASE_URL ? 'neon' : '';
-  const key = base;
-  if (!base || !key) return EMPTY_NAMES;
+  if (!databaseReady()) return EMPTY_NAMES;
   const filter = patientId
     ? `patient_id=eq.${encodeURIComponent(patientId)}`
     : `member_user_id=eq.${encodeURIComponent(userId)}`;

@@ -1,4 +1,4 @@
-import { neonRest } from '@/lib/neon-compat';
+import { neonRest, databaseReady } from '@/lib/neon-compat';
 /**
  * HIPAA audit-trail helper (§164.312(b)).
  *
@@ -13,7 +13,7 @@ import { neonRest } from '@/lib/neon-compat';
  * callers can await the returned promise and treat a false result as fatal.)
  */
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 export type AuditAction =
   | 'create'

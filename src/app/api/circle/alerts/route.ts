@@ -1,4 +1,4 @@
-import { neonRest } from '@/lib/neon-compat';
+import { neonRest, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerToken, getUserId } from '@/lib/api-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -25,7 +25,7 @@ export const runtime = 'nodejs';
 const RATE_LIMIT = { name: 'circle-alerts', max: 60, windowSeconds: 60 };
 const LIMIT = 50;
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

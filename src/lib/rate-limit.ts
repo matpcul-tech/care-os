@@ -1,4 +1,4 @@
-import { neonRest } from '@/lib/neon-compat';
+import { neonRest, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -10,7 +10,7 @@ import { NextRequest, NextResponse } from 'next/server';
  * strict enforcement; the limiter is a mitigation, not the primary auth gate.
  */
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 export interface RateLimitRule {
   /** Stable prefix identifying the endpoint, e.g. "shield" or "redeem-post". */

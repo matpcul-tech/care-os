@@ -1,4 +1,4 @@
-import { neonRest, neonAuth } from '@/lib/neon-compat';
+import { neonRest, neonAuth, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 
@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 
 const RATE_LIMIT = { name: 'generate-invite', max: 20, windowSeconds: 60 };
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://care-os-uo7x.vercel.app';
 
 const ALERT_LEVELS = ['critical', 'informational'] as const;

@@ -1,4 +1,4 @@
-import { neonRest } from '@/lib/neon-compat';
+import { neonRest, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerToken, getCircleRole, getUserId, isPatientOrMember } from '@/lib/api-auth';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 
 const RATE_LIMIT = { name: 'circle', max: 60, windowSeconds: 60 };
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 /**
  * Resolve the caller and confirm they may read `patientId`. Returns an

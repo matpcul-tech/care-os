@@ -1,4 +1,4 @@
-import { neonAuth } from '@/lib/neon-compat';
+import { neonAuth, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerToken } from '@/lib/api-auth';
 import { validatePassword } from '@/lib/password-policy';
@@ -9,7 +9,7 @@ import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const DATABASE_READY = Boolean(process.env.DATABASE_URL);
+const DATABASE_READY = databaseReady();
 
 const RATE_LIMIT = { name: 'change-password', max: 5, windowSeconds: 900 };
 

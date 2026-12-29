@@ -4,6 +4,45 @@ import crypto from 'crypto';
 
 let _pool: Pool | null = null;
 
+function supabaseUrl(): string {
+  return (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/$/, '');
+}
+
+/** True when Neon is configured, or when the test harness still stubs Supabase HTTP. */
+export function databaseReady(): boolean {
+  return Boolean(process.env.DATABASE_URL) || Boolean(supabaseUrl());
+}
+
+function useSupabaseFetch(): boolean {
+  return !process.env.DATABASE_URL && Boolean(supabaseUrl());
+}
+
+async function supabaseFetch(
+  kind: 'rest' | 'auth' | 'storage',
+  pathWithQuery: string,
+  init?: RequestInit,
+): Promise<Response> {
+  const prefix = kind === 'rest' ? '/rest/v1/' : kind === 'auth' ? '/auth/v1/' : '/storage/v1/object/';
+  const headers: Record<string, string> = {};
+  const incoming = init?.headers;
+  if (incoming) {
+    new Headers(incoming).forEach((v, k) => {
+      headers[k] = v;
+    });
+  }
+  const service = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  const auth = headers.authorization || headers.Authorization || '';
+  const userJwt = Boolean(auth) && auth !== `Bearer ${service}`;
+  if (!headers.apikey) headers.apikey = userJwt ? (anon || service) : (service || anon);
+  if (!auth && service) headers.Authorization = `Bearer ${service}`;
+  else if (auth && !headers.Authorization) headers.Authorization = auth;
+  return fetch(`${supabaseUrl()}${prefix}${pathWithQuery.replace(/^\/+/, '')}`, {
+    ...init,
+    headers,
+  });
+}
+
 export function getPool(): Pool {
   if (!_pool) {
     const connectionString = process.env.DATABASE_URL;
@@ -134,6 +173,9 @@ function parseFilterValue(raw: string): { op: string; val: unknown } {
  * Drop-in server-side replacement for Supabase PostgREST (/rest/v1/...) backed by Neon Postgres.
  */
 export async function neonRest(pathWithQuery: string, init?: RequestInit): Promise<Response> {
+  if (useSupabaseFetch()) {
+    return supabaseFetch('rest', pathWithQuery, init);
+  }
   try {
     const clean = pathWithQuery.replace(/^\/+/, '');
     const [rawPath, rawQs = ''] = clean.split('?');
@@ -282,6 +324,9 @@ export async function neonRest(pathWithQuery: string, init?: RequestInit): Promi
  * Drop-in server-side replacement for Supabase Auth REST (/auth/v1/...) backed by auth.users + bcryptjs + HMAC JWTs.
  */
 export async function neonAuth(pathWithQuery: string, init?: RequestInit): Promise<Response> {
+  if (useSupabaseFetch()) {
+    return supabaseFetch('auth', pathWithQuery, init);
+  }
   try {
     const clean = pathWithQuery.replace(/^\/+/, '');
     const [rawPath, rawQs = ''] = clean.split('?');
@@ -450,6 +495,9 @@ export async function neonAuth(pathWithQuery: string, init?: RequestInit): Promi
  * Drop-in server-side replacement for Supabase Storage (/storage/v1/object/<bucket>/<path>) backed by public.app_storage_objects.
  */
 export async function neonStorage(bucket: string, objectPath: string, init?: RequestInit): Promise<Response> {
+  if (useSupabaseFetch()) {
+    return supabaseFetch('storage', `${bucket}/${objectPath.replace(/^\/+/, '')}`, init);
+  }
   try {
     const method = (init?.method || 'GET').toUpperCase();
     const cleanPath = objectPath.replace(/^\/+/, '');
