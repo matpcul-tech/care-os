@@ -57,14 +57,89 @@ test("evaluate(): BP over threshold produces a critical flag", async () => {
   assert.equal(bp.severity, "critical");
 });
 
-test("evaluate(): boundary values do NOT flag (a1c=6.4, ldl=200, bp=140/90)", async () => {
+test("evaluate(): A1C and LDL boundary values do NOT flag (a1c=6.4, ldl=200)", async () => {
   stub.reset();
   circleMembers([]);
   const res = await POST(
-    signedReq({ patient_id: "p1", vitals: { a1c: 6.4, ldl: 200, bp_systolic: 140, bp_diastolic: 90 } }),
+    signedReq({ patient_id: "p1", vitals: { a1c: 6.4, ldl: 200, bp_systolic: 139, bp_diastolic: 89 } }),
   );
   const { body } = await readJson(res);
-  assert.equal(body.flagged, false, "threshold uses strict >, boundary must not fire");
+  assert.equal(body.flagged, false, "A1C and LDL still use strict >, BP 139/89 must not fire");
+});
+
+test("evaluate(): BP at or above 140 systolic or 90 diastolic DOES flag", async () => {
+  stub.reset();
+  circleMembers([]);
+  for (const vitals of [
+    { bp_systolic: 140, bp_diastolic: 80 },
+    { bp_systolic: 120, bp_diastolic: 90 },
+    { bp_systolic: 140, bp_diastolic: 90 },
+  ]) {
+    const res = await POST(signedReq({ patient_id: "p1", vitals }));
+    const { body } = await readJson(res);
+    assert.equal(body.flagged, true, `${vitals.bp_systolic}/${vitals.bp_diastolic} must flag`);
+    assert.equal(body.flags[0].metric, "Blood Pressure");
+  }
+});
+
+test("evaluate(): BP 139/89 does NOT flag", async () => {
+  stub.reset();
+  circleMembers([]);
+  const res = await POST(
+    signedReq({ patient_id: "p1", vitals: { bp_systolic: 139, bp_diastolic: 89 } }),
+  );
+  const { body } = await readJson(res);
+  assert.equal(body.flagged, false);
+});
+
+test("evaluate(): high glucose creates a Glucose alert", async () => {
+  stub.reset();
+  circleMembers([
+    { id: "m1", member_email: "a@x.com", member_name: "A", member_phone: null, alert_level: "informational" },
+  ]);
+  const res = await POST(signedReq({ patient_id: "p1", vitals: { glucose: 200 } }));
+  const { status, body } = await readJson(res);
+  assert.equal(status, 200);
+  assert.equal(body.flagged, true);
+  const glu = body.flags.find((f: any) => f.metric === "Glucose");
+  assert.ok(glu, "high glucose must produce a Glucose flag");
+  assert.equal(glu.severity, "critical");
+  assert.equal(body.alerts[0].metric, "Glucose");
+});
+
+test("evaluate(): low glucose creates a Glucose alert", async () => {
+  stub.reset();
+  circleMembers([
+    { id: "m1", member_email: "a@x.com", member_name: "A", member_phone: null, alert_level: "informational" },
+  ]);
+  const res = await POST(signedReq({ patient_id: "p1", vitals: { glucose: 65 } }));
+  const { status, body } = await readJson(res);
+  assert.equal(status, 200);
+  assert.equal(body.flagged, true);
+  const glu = body.flags.find((f: any) => f.metric === "Glucose");
+  assert.ok(glu, "low glucose must produce a Glucose flag");
+  assert.equal(glu.severity, "critical");
+});
+
+test("evaluate(): in-range glucose does NOT flag", async () => {
+  stub.reset();
+  circleMembers([]);
+  for (const glucose of [71, 100, 179]) {
+    const res = await POST(signedReq({ patient_id: "p1", vitals: { glucose } }));
+    const { body } = await readJson(res);
+    assert.equal(body.flagged, false, `glucose ${glucose} must not flag`);
+  }
+});
+
+test("evaluate(): glucose clinic default lines flag (180 high, 70 low)", async () => {
+  stub.reset();
+  circleMembers([]);
+  for (const glucose of [180, 70]) {
+    const res = await POST(signedReq({ patient_id: "p1", vitals: { glucose } }));
+    const { body } = await readJson(res);
+    assert.equal(body.flagged, true, `glucose ${glucose} must flag`);
+    assert.equal(body.flags[0].metric, "Glucose");
+  }
 });
 
 test("evaluate(): just over each boundary DOES flag", async () => {

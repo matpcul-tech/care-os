@@ -21,7 +21,18 @@ interface Vitals {
   ldl?: number | null;
   bp_systolic?: number | null;
   bp_diastolic?: number | null;
+  // Home glucose in mg/dL. CareIQ simulation posts this as vitals.glucose.
+  glucose?: number | null;
 }
+
+// CareIQ clinic defaults from src/lib/clinic/logic.ts:
+// glucose_high 180 mg/dL, glucose_low 70 mg/dL. Flag at or beyond those lines.
+const GLUCOSE_HIGH_MG_DL = 180;
+const GLUCOSE_LOW_MG_DL = 70;
+
+// AHA stage 2: 140 or higher systolic, or 90 or higher diastolic.
+const BP_SYSTOLIC_FLAG = 140;
+const BP_DIASTOLIC_FLAG = 90;
 
 interface PanelGradeChange {
   prev_grade: string;
@@ -103,13 +114,31 @@ function evaluate(v: Vitals): Flag[] {
 
   const sys = typeof v.bp_systolic === 'number' ? v.bp_systolic : null;
   const dia = typeof v.bp_diastolic === 'number' ? v.bp_diastolic : null;
-  if ((sys !== null && sys > 140) || (dia !== null && dia > 90)) {
+  if ((sys !== null && sys >= BP_SYSTOLIC_FLAG) || (dia !== null && dia >= BP_DIASTOLIC_FLAG)) {
     flags.push({
       metric: 'Blood Pressure',
       severity: 'critical',
       recommendation:
         'Blood pressure is above the safe range. Re-check within 24 hours and contact the care team if it remains elevated. Confirm BP medications were taken as prescribed.',
     });
+  }
+
+  if (typeof v.glucose === 'number') {
+    if (v.glucose >= GLUCOSE_HIGH_MG_DL) {
+      flags.push({
+        metric: 'Glucose',
+        severity: 'critical',
+        recommendation:
+          'Home glucose is at or above the high alert line. Re-check the reading and contact the care team if it stays high. Confirm diabetes medications were taken as prescribed.',
+      });
+    } else if (v.glucose <= GLUCOSE_LOW_MG_DL) {
+      flags.push({
+        metric: 'Glucose',
+        severity: 'critical',
+        recommendation:
+          'Home glucose is at or below the low alert line. Treat low blood sugar now if that is the care plan, and contact the care team if the reading stays low or symptoms appear.',
+      });
+    }
   }
 
   return flags;
