@@ -2,15 +2,13 @@ import { neonRest, databaseReady } from '@/lib/neon-compat';
 /**
  * HIPAA audit-trail helper (§164.312(b)).
  *
- * Writes an append-only row into public.phi_access_log via the service role.
- * Used by the service-role API routes for the PHI flows that do not pass
- * through the client-writable clinical tables (whose mutations are captured
- * by database triggers instead): vault upload/download/delete, AI chat
- * queries, and outbound alert dispatch.
+ * Writes a row into public.phi_access_log. Used by every route that opens or
+ * changes a patient's records. The database triggers on the clinical tables also
+ * write a row per change, but on Neon they cannot see who is signed in
+ * (auth.uid() is empty), so the rows from here are the ones that name the person.
  *
- * Logging is best-effort: an audit-write failure is logged to the server
- * console but never fails the underlying request. (For a stricter posture,
- * callers can await the returned promise and treat a false result as fatal.)
+ * The write is tried twice. If both fail, the row goes to the server log and this
+ * returns false. Routes that show someone else's record then refuse to show it.
  */
 
 const DATABASE_READY = databaseReady();
@@ -22,12 +20,20 @@ export type AuditAction =
   | 'download'
   | 'upload'
   | 'ai_query'
-  | 'alert_sent';
+  | 'alert_sent'
+  | 'view';
 
 export type AuditResource =
   | 'vault_file'
   | 'ai_chat'
-  | 'alert';
+  | 'alert'
+  | 'medication'
+  | 'medication_log'
+  | 'appointment'
+  | 'care_task'
+  | 'care_circle'
+  | 'invite'
+  | 'vitals';
 
 export interface AuditEntry {
   patientId: string;
@@ -52,35 +58,37 @@ export function requestContext(headers: Headers): { ip: string | null; userAgent
 
 export async function logPhiAccess(entry: AuditEntry): Promise<boolean> {
   if (!DATABASE_READY) return false;
-  try {
-    const r = await neonRest(`phi_access_log`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
-      },
-      body: JSON.stringify([
-        {
-          patient_id: entry.patientId,
-          actor_user_id: entry.actorUserId ?? null,
-          actor_role: entry.actorRole ?? null,
-          action: entry.action,
-          resource_type: entry.resourceType,
-          resource_id: entry.resourceId ?? null,
-          detail: entry.detail ?? {},
-          source: 'api',
-          ip: entry.ip ?? null,
-          user_agent: entry.userAgent ?? null,
+  const row = {
+    patient_id: entry.patientId,
+    actor_user_id: entry.actorUserId ?? null,
+    actor_role: entry.actorRole ?? null,
+    action: entry.action,
+    resource_type: entry.resourceType,
+    resource_id: entry.resourceId ?? null,
+    detail: entry.detail ?? {},
+    source: 'api',
+    ip: entry.ip ?? null,
+    user_agent: entry.userAgent ?? null,
+  };
+  let reason = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await neonRest(`phi_access_log`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
         },
-      ]),
-    });
-    if (!r.ok) {
-      console.error('[audit] write failed', r.status, (await r.text()).slice(0, 200));
-      return false;
+        body: JSON.stringify([row]),
+      });
+      if (r.ok) return true;
+      reason = String(r.status);
+    } catch (e) {
+      reason = (e as Error).name;
     }
-    return true;
-  } catch (e) {
-    console.error('[audit] write threw', (e as Error).message);
-    return false;
   }
+  // Ids and the action only: no file name, address, or browser.
+  const { detail: _detail, ip: _ip, user_agent: _ua, ...ids } = row;
+  console.error('[audit] not stored', reason, JSON.stringify(ids));
+  return false;
 }

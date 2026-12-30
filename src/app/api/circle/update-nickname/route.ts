@@ -1,5 +1,6 @@
 import { neonRest, neonAuth, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
+import { logPhiAccess, requestContext } from '@/lib/audit';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -97,9 +98,24 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const rows = (await r.json()) as Array<{ patient_nickname: string | null }>;
+  const rows = (await r.json()) as Array<{ id: string; patient_id: string; care_role?: string; patient_nickname: string | null }>;
   if (rows.length === 0) {
     return bad('no care_circle row found for this member', 404);
+  }
+
+  const ctx = requestContext(req.headers);
+  for (const row of rows) {
+    await logPhiAccess({
+      patientId: row.patient_id,
+      actorUserId: userId,
+      actorRole: row.care_role ?? 'caregiver',
+      action: 'update',
+      resourceType: 'care_circle',
+      resourceId: row.id,
+      detail: { change: 'nickname' },
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+    });
   }
 
   return NextResponse.json(

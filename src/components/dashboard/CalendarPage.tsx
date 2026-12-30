@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
+import { apiError } from '@/lib/api-error';
 import { useRouter } from 'next/navigation';
 import { loadSession, ensureValidSession, type CCSession } from '@/lib/cc-data';
 import { T, O, PAGE_PAD, SECTION_LABEL, CARD_BG, CARD_BORDER } from './ui';
@@ -74,7 +75,7 @@ export default function CalendarPage() {
       const today = todayIso();
       const res = await sb(valid.access_token,
         `appointments?patient_id=eq.${valid.patient_id}&appt_date=gte.${today}&order=appt_date.asc,appt_time.asc&select=*`);
-      if (!res.ok) throw new Error(`appointments ${res.status}`);
+      if (!res.ok) throw new Error(await apiError(res, 'appointments'));
       setAppts((await res.json()) as Appointment[]);
     } catch (e) {
       setError((e as Error).message);
@@ -108,7 +109,7 @@ export default function CalendarPage() {
           created_by: valid.user_id,
         }),
       });
-      if (!res.ok) throw new Error(`insert ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      if (!res.ok) throw new Error(await apiError(res, 'insert'));
       setTitle(''); setProvider(''); setLocation(''); setDate(''); setTime(''); setNotes('');
       setShowAdd(false);
       await refresh();
@@ -125,7 +126,7 @@ export default function CalendarPage() {
     const valid = await ensureValidSession(session);
     if (!valid) return;
     const res = await sb(valid.access_token, `appointments?id=eq.${id}`, { method: 'DELETE' });
-    if (!res.ok) { setError(`delete ${res.status}`); return; }
+    if (!res.ok) { setError(await apiError(res, 'delete')); return; }
     setAppts(p => p.filter(a => a.id !== id));
   };
 

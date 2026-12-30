@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { apiError } from '@/lib/api-error';
 import { useRouter } from 'next/navigation';
 import { loadSession, ensureValidSession, type CCSession } from '@/lib/cc-data';
 import { T, O, PAGE_PAD, SECTION_LABEL, CARD_BG, CARD_BORDER } from './ui';
@@ -60,7 +61,7 @@ export default function VaultPage() {
     try {
       const res = await sb(valid.access_token,
         `vault_files?patient_id=eq.${valid.patient_id}&order=uploaded_at.desc&select=id,patient_id,filename,mime_type,size_bytes,uploaded_at`);
-      if (!res.ok) throw new Error(`vault ${res.status}`);
+      if (!res.ok) throw new Error(await apiError(res, 'vault'));
       setFiles((await res.json()) as VaultFile[]);
     } catch (e) {
       setError((e as Error).message);

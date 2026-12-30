@@ -1,6 +1,7 @@
 import { neonRest, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
-import { bearerToken, getUserId } from '@/lib/api-auth';
+import { bearerToken, getCircleRole, getUserId } from '@/lib/api-auth';
+import { logPhiAccess, requestContext } from '@/lib/audit';
 import { checkRateLimit } from '@/lib/rate-limit';
 import {
   TEXT_ALERT_UNAVAILABLE,
@@ -17,10 +18,11 @@ const RATE_LIMIT = { name: 'alert-settings', max: 30, windowSeconds: 60 };
 const DATABASE_READY = databaseReady();
 
 const SELECT =
-  'id,member_user_id,member_phone,care_role,sms_opt_in,email_opt_in,sms_stopped_at';
+  'id,patient_id,member_user_id,member_phone,care_role,sms_opt_in,email_opt_in,sms_stopped_at';
 
 interface CircleAlertRow {
   id: string;
+  patient_id: string;
   member_user_id: string;
   member_phone: string | null;
   care_role: string | null;
@@ -163,6 +165,19 @@ export async function POST(req: NextRequest) {
   if (!Array.isArray(rows) || rows.length === 0) {
     return bad('no care_circle row found for this member', 404);
   }
+
+  const ctx = requestContext(req.headers);
+  await logPhiAccess({
+    patientId: rows[0].patient_id ?? row.patient_id,
+    actorUserId: userId,
+    actorRole: await getCircleRole(userId, rows[0].patient_id ?? row.patient_id),
+    action: 'update',
+    resourceType: 'care_circle',
+    resourceId: rows[0].id ?? row.id,
+    detail: { change: 'alert_settings' },
+    ip: ctx.ip,
+    userAgent: ctx.userAgent,
+  });
 
   return NextResponse.json(
     { ok: true, ...publicSettings({ ...row, ...rows[0], ...parsed.value }) },

@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { apiError } from '@/lib/api-error';
 import { SafetyDisclaimer, SyncSourceList, useNow } from '@/components/SyncStatus';
 import {
   CHECK_INTERVAL_MS,
@@ -1007,8 +1008,8 @@ function MedsView({ session, router }: { session: CCSession; router: ReturnType<
         sbGet(valid.access_token, `medications?patient_id=eq.${valid.patient_id}&active=eq.true&order=created_at.desc&select=*`),
         sbGet(valid.access_token, `medication_logs?patient_id=eq.${valid.patient_id}&taken_on=eq.${today}&select=id,medication_id,taken_on`),
       ]);
-      if (!mr.ok) throw new Error(`meds ${mr.status}`);
-      if (!lr.ok) throw new Error(`logs ${lr.status}`);
+      if (!mr.ok) throw new Error(await apiError(mr, 'meds'));
+      if (!lr.ok) throw new Error(await apiError(lr, 'logs'));
       setMeds((await mr.json()) as Medication[]);
       setLogs((await lr.json()) as MedLog[]);
       setErr(null);
@@ -1028,7 +1029,7 @@ function MedsView({ session, router }: { session: CCSession; router: ReturnType<
     const existing = logs.find((l) => l.medication_id === m.id);
     if (existing) {
       const r = await sbWrite(valid.access_token, `medication_logs?id=eq.${existing.id}`, { method: 'DELETE' });
-      if (!r.ok) { setErr(`untoggle ${r.status}`); return; }
+      if (!r.ok) { setErr(await apiError(r, 'untoggle')); return; }
       setLogs((p) => p.filter((l) => l.id !== existing.id));
     } else {
       const r = await sbWrite(valid.access_token, 'medication_logs', {
@@ -1041,7 +1042,7 @@ function MedsView({ session, router }: { session: CCSession; router: ReturnType<
           taken_by: valid.user_id,
         }),
       });
-      if (!r.ok) { setErr(`toggle ${r.status}`); return; }
+      if (!r.ok) { setErr(await apiError(r, 'toggle')); return; }
       const inserted = ((await r.json()) as MedLog[])[0];
       setLogs((p) => [...p, inserted]);
     }
@@ -1239,7 +1240,7 @@ function CalendarView({ session, router }: { session: CCSession; router: ReturnT
           valid.access_token,
           `appointments?patient_id=eq.${valid.patient_id}&appt_date=gte.${today}&order=appt_date.asc,appt_time.asc&select=*`,
         );
-        if (!r.ok) throw new Error(`appointments ${r.status}`);
+        if (!r.ok) throw new Error(await apiError(r, 'appointments'));
         if (!cancelled) setAppts((await r.json()) as Appointment[]);
       } catch (e) {
         if (!cancelled) setErr((e as Error).message);
@@ -1356,7 +1357,7 @@ function FamilyView({ session, router }: { session: CCSession; router: ReturnTyp
           valid.access_token,
           `care_circle?patient_id=eq.${valid.patient_id}&select=id,member_user_id,member_name,member_email,relationship,alert_level&order=created_at.asc`,
         );
-        if (!r.ok) throw new Error(`circle ${r.status}`);
+        if (!r.ok) throw new Error(await apiError(r, 'circle'));
         if (!cancelled) setMembers((await r.json()) as CircleMember[]);
       } catch (e) {
         if (!cancelled) setErr((e as Error).message);

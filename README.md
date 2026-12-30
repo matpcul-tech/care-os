@@ -12,6 +12,8 @@ A care coordination app for families. Shared medications, appointments, care tas
 - Care circle invites. Only the patient or an admin can add members
 - Sign-in with email and password, optional MFA, and password reset
 - AI chat that redacts common identifiers and blocks Social Security numbers, dates of birth, and tribal IDs before a model call
+- Access log. Every view and change of a patient's records through the app is stored with who, which patient, and when. If a view cannot be logged, the family is not shown it (alerts and the patient's own screens still open)
+- Circle roles enforced on the server: viewers read, caregivers add and edit, the patient and admins delete
 - Signed alert intake from CareIQ (`/api/alerts`)
 - Optional SMS and email alerts when those providers are configured
 
