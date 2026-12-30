@@ -12,6 +12,12 @@ export async function resolve(specifier, context, nextResolve) {
   if (specifier === "next/server") {
     return nextResolve("next/server.js", context);
   }
+  if (specifier === "@/lib/neon-compat") {
+    return {
+      url: pathToFileURL(pathResolve(ROOT, "test", "neon-compat-fetch.mts")).href,
+      shortCircuit: true,
+    };
+  }
   if (specifier.startsWith("@/")) {
     const base = pathResolve(ROOT, "src", specifier.slice(2));
     for (const ext of [".ts", ".tsx", "/index.ts", ".js"]) {
