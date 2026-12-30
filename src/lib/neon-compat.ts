@@ -1,6 +1,9 @@
-import { Pool } from '@neondatabase/serverless';
+import { Pool, types } from '@neondatabase/serverless';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
+
+// A calendar date stays "2026-12-31", the form the screens expect. The driver's default turns it into a timestamp.
+types.setTypeParser(types.builtins.DATE, (v: string) => v);
 
 let _pool: Pool | null = null;
 

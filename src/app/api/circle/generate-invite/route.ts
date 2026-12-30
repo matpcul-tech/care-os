@@ -1,5 +1,6 @@
 import { neonRest, neonAuth, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
+import { logPhiAccess, requestContext } from '@/lib/audit';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -155,6 +156,20 @@ export async function POST(req: NextRequest) {
     }
 
     if (!invite) return bad(lastError || 'failed to generate invite', 500);
+
+    // The code itself is a way in, so it stays out of the log.
+    const ctx = requestContext(req.headers);
+    await logPhiAccess({
+      patientId: user.id,
+      actorUserId: user.id,
+      actorRole: 'patient',
+      action: 'create',
+      resourceType: 'invite',
+      resourceId: typeof invite.id === 'string' ? invite.id : null,
+      detail: { role: suggested_role },
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+    });
 
     const code = invite.code as string;
     return NextResponse.json(

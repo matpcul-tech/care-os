@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
+import { apiError } from '@/lib/api-error';
 import { useRouter } from 'next/navigation';
 import { loadSession, ensureValidSession, type CCSession } from '@/lib/cc-data';
 import { T, O, PAGE_PAD, SECTION_LABEL, CARD_BG, CARD_BORDER, pc } from './ui';
@@ -67,8 +68,8 @@ export default function TasksPage() {
         sb(valid.access_token,
           `care_circle?patient_id=eq.${valid.patient_id}&select=member_user_id,member_name,member_email`),
       ]);
-      if (!tasksRes.ok) throw new Error(`tasks ${tasksRes.status}`);
-      if (!membersRes.ok) throw new Error(`members ${membersRes.status}`);
+      if (!tasksRes.ok) throw new Error(await apiError(tasksRes, 'tasks'));
+      if (!membersRes.ok) throw new Error(await apiError(membersRes, 'members'));
       setTasks((await tasksRes.json()) as CareTask[]);
       const m = ((await membersRes.json()) as Array<{ member_user_id: string | null; member_name: string; member_email: string }>)
         .filter(r => r.member_user_id)
@@ -104,7 +105,7 @@ export default function TasksPage() {
           created_by: valid.user_id,
         }),
       });
-      if (!res.ok) throw new Error(`insert ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      if (!res.ok) throw new Error(await apiError(res, 'insert'));
       setName(''); setAssignedTo(''); setDueDate(''); setPriority('medium'); setNotes('');
       setShowAdd(false);
       await refresh();
@@ -129,7 +130,7 @@ export default function TasksPage() {
         completed_by: next ? valid.user_id : null,
       }),
     });
-    if (!res.ok) { setError(`toggle ${res.status}`); return; }
+    if (!res.ok) { setError(await apiError(res, 'toggle')); return; }
     const updated = ((await res.json()) as CareTask[])[0];
     setTasks(p => p.map(t => t.id === task.id ? updated : t));
   };
@@ -140,7 +141,7 @@ export default function TasksPage() {
     const valid = await ensureValidSession(session);
     if (!valid) return;
     const res = await sb(valid.access_token, `care_tasks?id=eq.${id}`, { method: 'DELETE' });
-    if (!res.ok) { setError(`delete ${res.status}`); return; }
+    if (!res.ok) { setError(await apiError(res, 'delete')); return; }
     setTasks(p => p.filter(t => t.id !== id));
   };
 

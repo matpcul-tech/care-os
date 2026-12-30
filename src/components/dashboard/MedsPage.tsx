@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
+import { apiError } from '@/lib/api-error';
 import { useRouter } from 'next/navigation';
 import { loadSession, ensureValidSession, type CCSession } from '@/lib/cc-data';
 import { T, O, PAGE_PAD, SECTION_LABEL, CARD_BG, CARD_BORDER } from './ui';
@@ -70,8 +71,8 @@ export default function MedsPage() {
         sb(valid.access_token,
           `medication_logs?patient_id=eq.${valid.patient_id}&taken_on=eq.${today}&select=id,medication_id,taken_on`),
       ]);
-      if (!medsRes.ok) throw new Error(`meds ${medsRes.status}`);
-      if (!logsRes.ok) throw new Error(`logs ${logsRes.status}`);
+      if (!medsRes.ok) throw new Error(await apiError(medsRes, 'meds'));
+      if (!logsRes.ok) throw new Error(await apiError(logsRes, 'logs'));
       setMeds((await medsRes.json()) as Medication[]);
       setLogs((await logsRes.json()) as MedicationLog[]);
     } catch (e) {
@@ -105,7 +106,7 @@ export default function MedsPage() {
           created_by: valid.user_id,
         }),
       });
-      if (!res.ok) throw new Error(`insert ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      if (!res.ok) throw new Error(await apiError(res, 'insert'));
       setName(''); setDose(''); setFreq(''); setTimeOfDay(''); setDoctor(''); setStartDate('');
       setShowAdd(false);
       await refresh();
@@ -124,7 +125,7 @@ export default function MedsPage() {
     const existing = logs.find(l => l.medication_id === med.id);
     if (existing) {
       const res = await sb(valid.access_token, `medication_logs?id=eq.${existing.id}`, { method: 'DELETE' });
-      if (!res.ok) { setError(`untoggle ${res.status}`); return; }
+      if (!res.ok) { setError(await apiError(res, 'untoggle')); return; }
       setLogs(p => p.filter(l => l.id !== existing.id));
     } else {
       const res = await sb(valid.access_token, 'medication_logs', {
@@ -137,7 +138,7 @@ export default function MedsPage() {
           taken_by: valid.user_id,
         }),
       });
-      if (!res.ok) { setError(`toggle ${res.status}`); return; }
+      if (!res.ok) { setError(await apiError(res, 'toggle')); return; }
       const inserted = ((await res.json()) as MedicationLog[])[0];
       setLogs(p => [...p, inserted]);
     }
@@ -152,7 +153,7 @@ export default function MedsPage() {
       method: 'PATCH',
       body: JSON.stringify({ active: false }),
     });
-    if (!res.ok) { setError(`archive ${res.status}`); return; }
+    if (!res.ok) { setError(await apiError(res, 'archive')); return; }
     setMeds(p => p.filter(m => m.id !== medId));
   };
 

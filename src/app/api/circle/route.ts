@@ -1,6 +1,7 @@
 import { neonRest, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerToken, getCircleRole, getUserId, isPatientOrMember } from '@/lib/api-auth';
+import { logPhiAccess, requestContext } from '@/lib/audit';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 import { sendEmail } from '@/lib/providers/email';
 
@@ -127,6 +128,22 @@ async function sendInviteEmail(args: {
   return sendEmail({ to: args.to, subject, html });
 }
 
+/** Who opened or added to the circle. True when the row was stored. */
+async function logCircle(req: NextRequest, patientId: string, action: 'view' | 'create', resourceId: string | null = null): Promise<boolean> {
+  const userId = await getUserId(bearerToken(req));
+  const ctx = requestContext(req.headers);
+  return logPhiAccess({
+    patientId,
+    actorUserId: userId,
+    actorRole: userId ? await getCircleRole(userId, patientId) : null,
+    action,
+    resourceType: 'care_circle',
+    resourceId,
+    ip: ctx.ip,
+    userAgent: ctx.userAgent,
+  });
+}
+
 export async function GET(req: NextRequest) {
   try {
     if (!(await checkRateLimit(RATE_LIMIT, clientIp(req)))) {
@@ -147,6 +164,7 @@ export async function GET(req: NextRequest) {
     if (!r.ok) return bad(`Supabase ${r.status}: ${await r.text()}`, 500);
 
     const members = await r.json();
+    if (!(await logCircle(req, patientId, 'view'))) return bad('This view could not be recorded in the access log, so it was not opened. Try again.', 503);
     return NextResponse.json({ members });
   } catch {
     return bad('Internal error', 500);
@@ -206,6 +224,7 @@ export async function POST(req: NextRequest) {
 
     const rows = (await insertRes.json()) as Array<Record<string, unknown>>;
     const inserted = rows[0];
+    await logCircle(req, patientId, 'create', typeof inserted?.id === 'string' ? inserted.id : null);
 
     const invite = await sendInviteEmail({
       to: member_email,

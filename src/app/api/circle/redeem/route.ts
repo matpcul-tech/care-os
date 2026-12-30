@@ -1,5 +1,6 @@
 import { neonRest, neonAuth, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
+import { logPhiAccess, requestContext } from '@/lib/audit';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 import { validatePassword } from '@/lib/password-policy';
 
@@ -434,6 +435,19 @@ export async function POST(req: NextRequest) {
       });
     }
     const circleRow = ((await insertRes.json()) as Array<Record<string, unknown>>)[0];
+
+    const ctx = requestContext(req.headers);
+    await logPhiAccess({
+      patientId: invite.patient_id,
+      actorUserId: memberUserId,
+      actorRole: finalRole,
+      action: 'create',
+      resourceType: 'care_circle',
+      resourceId: typeof circleRow?.id === 'string' ? circleRow.id : null,
+      detail: { via: 'invite', role: finalRole },
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+    });
 
     // If we backfilled the name (i.e., the invite row had null), patch the
     // invite row so any later GET on the same code also surfaces the name.

@@ -1,3 +1,6 @@
+-- On Neon do NOT run this file. Run 20261230000001_phi_access_log_neon.sql instead.
+-- This one needs the Supabase functions cc_role() and auth.uid().
+
 -- Migration: phi_access_log — HIPAA §164.312(b) audit controls.
 --
 -- Records who did what to which patient's PHI. Two write paths feed it:

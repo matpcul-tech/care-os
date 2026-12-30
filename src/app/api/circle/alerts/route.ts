@@ -1,6 +1,7 @@
 import { neonRest, databaseReady } from '@/lib/neon-compat';
 import { NextRequest, NextResponse } from 'next/server';
-import { bearerToken, getUserId } from '@/lib/api-auth';
+import { bearerToken, getCircleRole, getUserId } from '@/lib/api-auth';
+import { logPhiAccess, requestContext } from '@/lib/audit';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -15,8 +16,8 @@ export const runtime = 'nodejs';
  *   1. Here, with the service role: the caller must be the patient or hold a
  *      care_circle row for that patient (any care_role: admin, caregiver,
  *      viewer). A removed (revoked) member has no row and gets 403.
- *   2. In the database: the alert rows are read with the caller's own JWT,
- *      so the cca_family_select RLS policy applies as well.
+ *   2. The rows are filtered to that one patient. (On Neon there is no row policy
+ *      behind this check, so it has to stand on its own.)
  *
  * Only id, metric, severity, recommendation, and fired_at are returned.
  * delivery_summary (member emails and phones) is never selected.
@@ -96,7 +97,6 @@ export async function GET(req: NextRequest) {
       patientId = granted[0];
     }
 
-    // Read with the caller's JWT so RLS (cca_family_select) also applies.
     const r = await neonRest(`care_circle_alerts` +
         `?patient_id=eq.${encodeURIComponent(patientId)}` +
         `&select=id,metric,severity,recommendation,fired_at` +
@@ -111,6 +111,19 @@ export async function GET(req: NextRequest) {
     const alerts = (Array.isArray(rows) ? rows : [])
       .map(clean)
       .filter((a): a is InAppAlert => a !== null);
+
+    // Alerts still open if this fails: a critical reading must reach the family. The row is then in the server log.
+    const ctx = requestContext(req.headers);
+    await logPhiAccess({
+      patientId,
+      actorUserId: userId,
+      actorRole: await getCircleRole(userId, patientId),
+      action: 'view',
+      resourceType: 'alert',
+      detail: { count: alerts.length },
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+    });
 
     return NextResponse.json(
       { patient_id: patientId, alerts },
